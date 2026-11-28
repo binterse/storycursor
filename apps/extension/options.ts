@@ -26,6 +26,10 @@ async function finish(connection: Config) {
   await render();
 }
 
+function currentFolder(connection: Config, choices: FolderChoice[]) {
+  return choices.find(item => item.id === connection.folderId || item.id === connection.binding);
+}
+
 function renderFolders(connection: Config, choices: FolderChoice[]) {
   report('');
   content.replaceChildren();
@@ -33,7 +37,7 @@ function renderFolders(connection: Config, choices: FolderChoice[]) {
   const folder = element('select', '', element('label', 'Folder', content));
   for (const item of choices) folder.add(new Option(item.label, item.id));
   const defaults = choices.filter(item => item.id !== 'new' && item.name === (connection.folderName ?? 'StoryCursor'));
-  const current = choices.find(item => item.id === connection.folderId || item.id === connection.binding);
+  const current = currentFolder(connection, choices);
   if (current) {
     folder.value = current.id;
   } else if (!choices.some(item => item.id === 'new') && choices[0]) {
@@ -64,12 +68,19 @@ async function render() {
   const connection = await config(true);
   if (connection?.expiresAt && !connection.folderName) {
     try { await connect(connection, true); return; }
-    catch { report('Please sign in again to choose your Drive folder.'); }
+    catch {
+      report('Could not load Drive folders.');
+      action('Retry loading folders', render, content);
+    }
   }
   if (connection && (!connection.expiresAt || connection.folderName)) {
     element('p', 'Google Sheets connected', content);
     if (connection.folderName) {
-      element('p', connection.folderName, content);
+      const label = element('p', connection.folderName, content);
+      void remote(connection).folderSetup().then(choices => {
+        const current = choices && currentFolder(connection, choices);
+        if (current) label.textContent = current.label;
+      }).catch(() => {});
       action('Change folder', () => connect(connection, true), content);
     }
     action('Disconnect', async () => {

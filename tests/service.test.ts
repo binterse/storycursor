@@ -142,4 +142,8 @@ it('opens only the explicitly selected folder and rejects legacy or stale bindin
   expect(post({ action:'useFolder', token, folder:selection })).toEqual({ status:'ready', binding:selection });
   expect(post({ action:'check', token, binding:selection })).toEqual({ status:'ready', binding:selection });
   expect(get).toHaveBeenLastCalledWith(other, expect.anything());
+  properties.FOLDER_DESTINATIONS = properties.FOLDER_DESTINATIONS.replace('"Books"', '"Archive"');
+  expect(post({ action:'folders', token })).toHaveProperty('folders.1', { id:selection, name:'Archive', label:'Archive' });
+  expect(post({ action:'check', token, binding:selection })).toEqual({ status:'ready', binding:selection });
+  expect(get).toHaveBeenLastCalledWith(other, expect.anything());
 });

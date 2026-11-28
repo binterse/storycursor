@@ -17,12 +17,20 @@ test('an existing Google session waits for a folder and keeps the last choice on
     const preferred = 'b'.repeat(64);
     const other = 'c'.repeat(64);
     const selected: string[] = [];
+    let otherName = 'StoryCursor';
+    let failFolderList = true;
     await browser.route(endpoint, route => {
       const request = route.request().postDataJSON();
-      if (request.action === 'folders') return route.fulfill({ json: { status: 'ready', folders: [
-        { id: preferred, name: 'StoryCursor / Reading', label: 'StoryCursor / Reading' },
-        { id: other, name: 'StoryCursor', label: 'StoryCursor' },
-      ] } });
+      if (request.action === 'folders') {
+        if (failFolderList) {
+          failFolderList = false;
+          return route.abort('internetdisconnected');
+        }
+        return route.fulfill({ json: { status: 'ready', folders: [
+          { id: preferred, name: 'StoryCursor / Reading', label: 'StoryCursor / Reading' },
+          { id: other, name: otherName, label: otherName },
+        ] } });
+      }
       if (request.action === 'useFolder') {
         selected.push(request.folder);
         return route.fulfill({ json: { status: 'ready', binding: request.folder } });
@@ -39,6 +47,7 @@ test('an existing Google session waits for a folder and keeps the last choice on
     await page.goto(base + '/popup.html');
     await expect(page.getByRole('button', { name: 'Connect Google Drive' })).toBeVisible();
     await page.goto(base + '/options.html');
+    await page.getByRole('button', { name: 'Retry loading folders' }).click();
     const picker = page.getByRole('combobox', { name: 'Folder', exact: true });
     await expect(picker).toHaveValue(preferred);
     expect(selected).toEqual([]);
@@ -48,6 +57,10 @@ test('an existing Google session waits for a folder and keeps the last choice on
     await page.getByRole('button', { name: 'Change folder' }).click();
     await expect(picker).toHaveValue(other);
     await page.getByRole('button', { name: 'Cancel' }).click();
+    otherName = 'StoryCursor / Archive';
+    await page.reload();
+    await expect(page.getByText(otherName, { exact: true })).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Folder', exact: true })).toBeHidden();
     expect(selected).toEqual([other]);
   } finally {
     await browser.close();

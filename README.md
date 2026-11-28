@@ -36,7 +36,8 @@ pnpm exec playwright install chromium
 pnpm system:test
 node scripts/system-test.mjs --google
 pnpm system:live
-pnpm package
+pnpm build:release
+node scripts/package.mjs --manual-test
 ```
 
 - `pnpm system:test` builds and installs debug and release into fresh Chrome for Testing profiles. It covers first save, one-click chapter updates, matching after reopening, lost responses, long-title layout and debug-only capture. It uses reader fixtures and a synthetic workbook. The local Chrome installation and `dist/extension` are untouched.
